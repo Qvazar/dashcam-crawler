@@ -18,6 +18,9 @@ VIDEO_EXTENSIONS = tuple(os.environ.get("VIDEO_EXTENSIONS", ".TS").split(","))  
 logger.debug(f"FITCAMX_MARKED_VIDEO_DIRS: {FITCAMX_MARKED_VIDEO_DIRS}")
 logger.debug(f"VIDEO_EXTENSIONS: {VIDEO_EXTENSIONS}")
 
+class FitcamxError(Exception):
+    pass
+
 def _log_request_response(url: str, response: requests.Response):
     """Log the response of a download file request for debugging purposes."""
     logger.getChild("RESPONSE").debug(f"Response from {url} received with status code {response.status_code} and headers {response.headers}")
@@ -61,6 +64,9 @@ def _get_camera_url() -> str:
     else:
         raise RuntimeError("Could not determine camera address from network gateway")
 
+def _validate_response(response):
+    if response.headers["Server"] != "hfs/1.00.000":
+        raise FitcamxError("Unknown FitcamX server.")
 
 def _crawl_url(url: str) -> Iterable[VideoRecord]:
     """Crawls a given URL and yields found videos."""
@@ -69,6 +75,7 @@ def _crawl_url(url: str) -> Iterable[VideoRecord]:
     logger.info(f"Crawling URL: {url}")
 
     response = requests.get(url, timeout=10)
+    _validate_response(response)
     response.raise_for_status()
 
     soup = BeautifulSoup(response.text, 'html.parser')
@@ -117,6 +124,7 @@ class _FitcamXSource:
         video_url = urljoin(camera_url, video.camera_path)
         with requests.get(video_url, stream=True, timeout=60) as video_stream:
             _log_request_response(video_url, video_stream)
+            _validate_response(response)
 
             if video_stream.status_code == 404:
                 raise FileNotFoundError(f"Video {video.filename} not found at {video_url}")
