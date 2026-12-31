@@ -124,7 +124,7 @@ class _FitcamXSource:
         video_url = urljoin(camera_url, video.camera_path)
         with requests.get(video_url, stream=True, timeout=60) as video_stream:
             _log_request_response(video_url, video_stream)
-            _validate_response(response)
+            _validate_response(video_stream)
 
             if video_stream.status_code == 404:
                 raise FileNotFoundError(f"Video {video.filename} not found at {video_url}")
