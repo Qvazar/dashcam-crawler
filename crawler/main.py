@@ -1,6 +1,7 @@
 from collections.abc import Iterator
 from itertools import chain
 import os
+import requests
 import signal
 import sys
 import threading
@@ -113,7 +114,7 @@ def download_videos_from_source(videodb, source, video_recording_window=0):
                 logger.warning("Video %s not found on source. Marking as lost.", video.filename)
                 video.status = VideoStatus.LOST
                 videodb.update_videos([video])
-            except Exception as e:
+            except requests.HTTPError as e:
                 logger.error("Error downloading video %s: %s", video.filename, e)
     except Exception as e:
         logger.error("Exception when downloading videos: %s", e)

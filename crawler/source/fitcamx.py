@@ -7,13 +7,14 @@ from bs4 import BeautifulSoup
 import requests
 from ..debug import timed
 from ..logging import getLogger
-from ..network import get_network_gateway
 from ..videorecord import VideoRecord, VideoStatus
 
 logger = getLogger(__name__)
 
 FITCAMX_MARKED_VIDEO_DIRS = tuple(os.environ.get("FITCAMX_MARKED_VIDEO_DIRS", "CARDV/EMR/,CARDV/EMR_E/").split(","))  # Directories for marked videos (if applicable)
 VIDEO_EXTENSIONS = tuple(os.environ.get("VIDEO_EXTENSIONS", ".TS").split(","))  # Comma-separated list of video file extensions to consider
+
+FITCAMX_ADDRESS = "192.168.1.254"
 
 logger.debug(f"FITCAMX_MARKED_VIDEO_DIRS: {FITCAMX_MARKED_VIDEO_DIRS}")
 logger.debug(f"VIDEO_EXTENSIONS: {VIDEO_EXTENSIONS}")
@@ -56,17 +57,18 @@ def _datetime_from_filename(filename) -> datetime:
     return datetime.strptime(filename[:14], "%Y%m%d%H%M%S")
 
 def _get_camera_url() -> str:
-    camera_ip = get_network_gateway()
+    camera_ip = FITCAMX_ADDRESS
     if camera_ip:
         camera_url = f"http://{camera_ip}"
-        logger.debug(f"Camera URL determined as: {camera_url}")
+        logger.debug(f"_get_camera_url() returns: {camera_url}")
         return camera_url
     else:
         raise RuntimeError("Could not determine camera address from network gateway")
 
 def _validate_response(response):
-    if response.headers["Server"] != "hfs/1.00.000":
-        raise FitcamxError("Unknown FitcamX server.")
+    server_header = response.headers["Server"]
+    if server_header != "hfs/1.00.000":
+        raise FitcamxError(f"Unknown FitcamX Server: {server_header}")
 
 def _crawl_url(url: str) -> Iterable[VideoRecord]:
     """Crawls a given URL and yields found videos."""
