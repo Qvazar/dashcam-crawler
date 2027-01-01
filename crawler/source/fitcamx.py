@@ -66,7 +66,7 @@ def _get_camera_url() -> str:
         raise RuntimeError("Could not determine camera address from network gateway")
 
 def _validate_response(response):
-    server_header = response.headers["Server"]
+    server_header = response.headers.get("Server")
     if server_header != "hfs/1.00.000":
         raise FitcamxError(f"Unknown FitcamX Server: {server_header}")
 

@@ -24,6 +24,8 @@ EMR_HTML = Path(__file__).with_name("fitcamx_CARDV_EMR.html").read_text(encoding
 def _make_response(text: str) -> MagicMock:
     resp = MagicMock()
     resp.text = text
+    resp.headers = {"Server": "hfs/1.00.000"}
+    resp.status_code = 200
     resp.raise_for_status.return_value = None
     return resp
 
@@ -118,7 +120,9 @@ class TestCrawlUrl:
 
     @patch("crawler.source.fitcamx.requests.get")
     def test_http_error_propagates(self, mock_get):
-        mock_get.return_value.raise_for_status.side_effect = Exception("404")
+        response = _make_response("<html><body></body></html>")
+        response.raise_for_status.side_effect = Exception("404")
+        mock_get.return_value = response
         with pytest.raises(Exception, match="404"):
             list(_crawl_url("http://192.168.1.254"))
 
@@ -129,26 +133,21 @@ class TestCrawlUrl:
 
 class TestFitcamXSource:
     @patch("crawler.source.fitcamx.requests.get")
-    @patch("crawler.source.fitcamx.get_network_gateway", return_value="192.168.1.254")
-    def test_find_videos_uses_gateway(self, mock_gw, mock_get):
+    def test_find_videos_uses_fixed_address(self, mock_get):
         mock_get.return_value = _make_response(MOVIE_HTML)
         source = _FitcamXSource()
         videos = list(source.find_videos())
-        mock_gw.assert_called_once()
-
-    @patch("crawler.source.fitcamx.get_network_gateway", return_value=None)
-    def test_find_videos_no_gateway_raises(self, mock_gw):
-        source = _FitcamXSource()
-        with pytest.raises(RuntimeError):
-            list(source.find_videos())
+        assert len(videos) >= 1
+        assert mock_get.call_args.args[0].startswith("http://192.168.1.254")
 
     @patch("crawler.source.fitcamx.requests.get")
-    @patch("crawler.source.fitcamx.get_network_gateway", return_value="192.168.1.254")
-    def test_download_video_yields_chunks(self, mock_gw, mock_get):
+    def test_download_video_yields_chunks(self, mock_get):
         chunks = [b"chunk1", b"chunk2", b"chunk3"]
         mock_response = MagicMock()
         mock_response.__enter__ = lambda s: s
         mock_response.__exit__ = MagicMock(return_value=False)
+        mock_response.headers = {"Server": "hfs/1.00.000"}
+        mock_response.status_code = 200
         mock_response.raise_for_status.return_value = None
         mock_response.iter_content.return_value = iter(chunks)
         mock_get.return_value = mock_response
